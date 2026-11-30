@@ -72,7 +72,7 @@ export function isBotUserAgent(userAgent: string | null | undefined): boolean {
   return ua.length < 12 || BOT_UA_PATTERN.test(ua)
 }
 
-function isLikelyHumanNavigation(reqHeaders: HeaderReader): boolean {
+export function isLikelyHumanNavigation(reqHeaders: HeaderReader): boolean {
   if (
     reqHeaders.get('next-router-prefetch') ||
     reqHeaders.get('x-middleware-prefetch')

@@ -7,6 +7,7 @@ import {
   extractPublicIP,
   type HeaderReader,
   isBotUserAgent,
+  isLikelyHumanNavigation,
   resolveVisitorDigest,
 } from '~/lib/visitor-stats'
 
@@ -466,7 +467,7 @@ export async function recordVisitorGeoInBackground(
   // Snapshot headers synchronously before yielding so background work stays detached from Next.js request lifecycle.
   const headers = snapshotGeoHeaders(reqHeaders)
   try {
-    if (isBotUserAgent(headers.get('user-agent'))) {
+    if (!isLikelyHumanNavigation(headers)) {
       return
     }
     const publicIP = extractPublicIP(headers)

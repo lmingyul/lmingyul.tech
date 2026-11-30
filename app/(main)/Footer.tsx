@@ -10,10 +10,11 @@ import countries from '~/lib/countries.json'
 import { getMessages, type Locale } from '~/lib/i18n'
 import { prettifyNumber } from '~/lib/math'
 import { redis } from '~/lib/redis'
+import { recordVisitorGeoInBackground } from '~/lib/visitor-geo'
 import {
   getMockFooterVisitorMetrics,
   getOnlineVisitorCount,
-  isBotUserAgent,
+  isLikelyHumanNavigation,
   recordAndGetFooterVisitorMetrics,
 } from '~/lib/visitor-stats'
 
@@ -87,7 +88,7 @@ async function resolveLastVisitor(
 ): Promise<VisitorGeolocation> {
   let lastVisitor: VisitorGeolocation | undefined = undefined
   if (env.VERCEL_ENV === 'production' && !isBuildPhase) {
-    const isBot = isBotUserAgent(reqHeaders.get('user-agent'))
+    const isHuman = isLikelyHumanNavigation(reqHeaders)
     const cfCountry = reqHeaders.get('cf-ipcountry')
     const cfCity = reqHeaders.get('cf-ipcity') ?? undefined
 
@@ -96,7 +97,7 @@ async function resolveLastVisitor(
       lastVisitor = prevVisitor
     }
 
-    if (!isBot && cfCountry) {
+    if (isHuman && cfCountry) {
       const countryInfo = countries.find((x) => x.cca2 === cfCountry)
       if (countryInfo) {
         const currentVisitor: VisitorGeolocation = {
@@ -159,6 +160,10 @@ function FooterCopyright({ locale }: { locale: Locale }) {
 async function FooterBody({ locale }: { locale: Locale }) {
   const isProdRuntime = env.VERCEL_ENV === 'production' && !isBuildPhase
   const reqHeaders = isProdRuntime ? headers() : new Headers()
+
+  if (isProdRuntime && isLikelyHumanNavigation(reqHeaders)) {
+    void recordVisitorGeoInBackground(reqHeaders)
+  }
 
   const [totalViews, visitorMetrics, onlineCount, lastVisitor] =
     await Promise.all([
