@@ -401,32 +401,135 @@ function parseMetaEntry(
   }
 }
 
+const GEO_SNAPSHOT_HEADERS = [
+  'user-agent',
+  'cf-connecting-ip',
+  'x-real-ip',
+  'x-forwarded-for',
+  'cf-ipcountry',
+  'cf-ipcity',
+  'cf-iplatitude',
+  'cf-iplongitude',
+  'next-router-prefetch',
+  'x-middleware-prefetch',
+  'purpose',
+  'sec-purpose',
+] as const
+
+function snapshotGeoHeaders(reqHeaders: HeaderReader): Headers {
+  const snapshot = new Headers()
+  for (const name of GEO_SNAPSHOT_HEADERS) {
+    const val = reqHeaders.get(name)
+    if (val) {
+      snapshot.set(name, val)
+    }
+  }
+  return snapshot
+}
+
+async function resolveCurrentVisitorGeo(
+  reqHeaders: HeaderReader,
+  publicIP: string | null
+): Promise<ResolvedGeoBase | null> {
+  const cfGeo = resolveGeoFromCloudflareHeaders(reqHeaders)
+  if (cfGeo) {
+    return cfGeo
+  }
+  if (publicIP) {
+    const apiGeo = await lookupExternalGeoByIP(publicIP)
+    if (apiGeo) {
+      return apiGeo
+    }
+  }
+  return resolveGeoFromCountryHeader(reqHeaders)
+}
+
+function computeGeoDigest(
+  reqHeaders: HeaderReader,
+  publicIP: string | null,
+  bucketKey: string
+): string {
+  const existing = resolveVisitorDigest(reqHeaders)
+  if (existing) {
+    return existing
+  }
+  const ua = reqHeaders.get('user-agent')?.trim() ?? ''
+  return createHash('sha256')
+    .update(`${GEO_IP_HASH_SALT}:${publicIP ?? bucketKey}|${ua}`)
+    .digest('hex')
+    .slice(0, 16)
+}
+
+export async function recordVisitorGeoInBackground(
+  reqHeaders: HeaderReader
+): Promise<void> {
+  // Snapshot headers synchronously before yielding so background work stays detached from Next.js request lifecycle.
+  const headers = snapshotGeoHeaders(reqHeaders)
+  try {
+    if (isBotUserAgent(headers.get('user-agent'))) {
+      return
+    }
+    const publicIP = extractPublicIP(headers)
+    const cfGeo = resolveGeoFromCloudflareHeaders(headers)
+    if (!publicIP && !cfGeo) {
+      return
+    }
+
+    const dayStr = getDate(SHANGHAI_TZ).format('YYYYMMDD')
+    const seenKey = kvKeys.visitorGeoSeen(dayStr)
+
+    // Fast-path O(1) skip for repeat 30s heartbeats from already-recorded daily visitors.
+    const fastDigest = resolveVisitorDigest(headers)
+    if (fastDigest && (await redis.sismember(seenKey, fastDigest))) {
+      return
+    }
+
+    const currentBase = cfGeo
+      ? cfGeo
+      : ((publicIP ? await lookupExternalGeoByIP(publicIP) : null) ??
+        resolveGeoFromCountryHeader(headers))
+    if (!currentBase) {
+      return
+    }
+
+    const visitorDigest =
+      fastDigest ?? computeGeoDigest(headers, publicIP, currentBase.key)
+
+    await redis.recordVisitorGeoVisit({
+      countsKey: kvKeys.visitorGeoCounts,
+      metaKey: kvKeys.visitorGeoMeta,
+      seenKey,
+      bucketKey: currentBase.key,
+      metaJson: JSON.stringify(currentBase),
+      visitorDigest,
+      seenTtlSeconds: GEO_SEEN_TTL_SECONDS,
+    })
+  } catch (err) {
+    console.error('[VisitorGeo.recordVisitorGeoInBackground]', err)
+  }
+}
+
 export async function resolveAndRecordVisitorMap(
   reqHeaders: HeaderReader
 ): Promise<VisitorMapResponse> {
   const isBot = isBotUserAgent(reqHeaders.get('user-agent'))
   const publicIP = extractPublicIP(reqHeaders)
 
-  let currentBase: ResolvedGeoBase | null = null
-  if (!isBot) {
-    currentBase = resolveGeoFromCloudflareHeaders(reqHeaders)
-    if (!currentBase && publicIP) {
-      currentBase = await lookupExternalGeoByIP(publicIP)
-    }
-    if (!currentBase) {
-      currentBase = resolveGeoFromCountryHeader(reqHeaders)
-    }
-  }
+  const currentBase = isBot
+    ? null
+    : await resolveCurrentVisitorGeo(reqHeaders, publicIP)
 
   let recordedCurrentCount: number | null = null
-  if (!isBot && currentBase && (publicIP || resolveGeoFromCloudflareHeaders(reqHeaders))) {
-    const ua = reqHeaders.get('user-agent')?.trim() ?? ''
-    const visitorDigest =
-      resolveVisitorDigest(reqHeaders) ??
-      createHash('sha256')
-        .update(`${GEO_IP_HASH_SALT}:${publicIP ?? currentBase.key}|${ua}`)
-        .digest('hex')
-        .slice(0, 16)
+  if (
+    !isBot &&
+    currentBase &&
+    (publicIP || resolveGeoFromCloudflareHeaders(reqHeaders))
+  ) {
+    const visitorDigest = computeGeoDigest(
+      reqHeaders,
+      publicIP,
+      currentBase.key
+    )
     const dayStr = getDate(SHANGHAI_TZ).format('YYYYMMDD')
 
     const recordRes = await redis.recordVisitorGeoVisit({

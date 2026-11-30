@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { kvKeys } from '~/config/kv'
 import { getIP } from '~/lib/ip'
 import { createRatelimit, redis } from '~/lib/redis'
+import { recordVisitorGeoInBackground } from '~/lib/visitor-geo'
 import { isBotUserAgent, ONLINE_WINDOW_SECONDS } from '~/lib/visitor-stats'
 
 export const dynamic = 'force-dynamic'
@@ -133,6 +134,8 @@ export async function POST(req: NextRequest) {
     windowSeconds: ONLINE_WINDOW_SECONDS,
     member: payload.id,
   })
+
+  void recordVisitorGeoInBackground(req.headers)
 
   return NextResponse.json(
     result ?? { site: null, post: null },

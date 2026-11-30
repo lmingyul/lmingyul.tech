@@ -13,6 +13,7 @@ import { redis } from '~/lib/redis'
 import {
   getMockFooterVisitorMetrics,
   getOnlineVisitorCount,
+  isBotUserAgent,
   recordAndGetFooterVisitorMetrics,
 } from '~/lib/visitor-stats'
 
@@ -86,6 +87,7 @@ async function resolveLastVisitor(
 ): Promise<VisitorGeolocation> {
   let lastVisitor: VisitorGeolocation | undefined = undefined
   if (env.VERCEL_ENV === 'production' && !isBuildPhase) {
+    const isBot = isBotUserAgent(reqHeaders.get('user-agent'))
     const cfCountry = reqHeaders.get('cf-ipcountry')
     const cfCity = reqHeaders.get('cf-ipcity') ?? undefined
 
@@ -94,7 +96,7 @@ async function resolveLastVisitor(
       lastVisitor = prevVisitor
     }
 
-    if (cfCountry) {
+    if (!isBot && cfCountry) {
       const countryInfo = countries.find((x) => x.cca2 === cfCountry)
       if (countryInfo) {
         const currentVisitor: VisitorGeolocation = {

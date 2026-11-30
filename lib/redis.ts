@@ -153,6 +153,26 @@ export const redis = {
     }
   },
 
+  async sismember(key: string, member: string): Promise<boolean> {
+    if (!member) return false
+    const client = getClient()
+    if (!client) {
+      const entry = setStore.get(key)
+      if (!entry) return false
+      if (entry.expiresAt && Date.now() > entry.expiresAt) {
+        setStore.delete(key)
+        return false
+      }
+      return entry.members.has(member)
+    }
+    try {
+      return (await client.sismember(key, member)) === 1
+    } catch (err) {
+      console.error('[Redis.sismember]', err)
+      return false
+    }
+  },
+
   async rollingUniqueCount(
     key: string,
     windowSeconds: number,
