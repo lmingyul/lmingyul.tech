@@ -1,4 +1,3 @@
-import { clsxm } from '@zolplay/utils'
 import Link from 'next/link'
 import Balancer from 'react-wrap-balancer'
 
@@ -7,6 +6,8 @@ import { CalendarIcon, HourglassIcon, SparkleIcon } from '~/assets'
 import { AiMarkdown } from '~/components/AiMarkdown'
 import { Prose } from '~/components/Prose'
 import { Container } from '~/components/ui/Container'
+import { type AiDailyArchiveItem } from '~/lib/ai-daily-archive'
+import { getDate } from '~/lib/date'
 import { getMessages, type Locale, localizePath } from '~/lib/i18n'
 import { getOnlineVisitorCount } from '~/lib/visitor-stats'
 import {
@@ -14,6 +15,7 @@ import {
   type AiDailyIssueSummary,
 } from '~/sanity/queries'
 
+import { AiDailyArchiveNav } from './AiDailyArchiveNav'
 import { AiDailyTableOfContents } from './AiDailyTableOfContents'
 
 export async function AiDailyView({
@@ -41,6 +43,14 @@ export async function AiDailyView({
   const onlineReaders = issueOnlineId
     ? await getOnlineVisitorCount(issueOnlineId)
     : null
+  const currentDate = getDate().format('YYYY-MM-DD')
+  const archiveItems: AiDailyArchiveItem[] = issues.map((issue, idx) => ({
+    slug: issue.slug,
+    date: issue.date,
+    title: issue.title,
+    primaryTag: issue.tags[0],
+    isLatest: idx === 0,
+  }))
 
   return (
     <Container className="mt-16 sm:mt-24">
@@ -99,42 +109,15 @@ export async function AiDailyView({
         </section>
       ) : (
         <div className="mt-8">
-          {/* Mobile / Tablet horizontal issue switcher + collapsible TOC */}
-          <nav
-            aria-label={t.mobileArchiveNavAria}
-            className="mb-3 flex gap-2 overflow-x-auto pb-1.5 lg:hidden"
-          >
-            {issues.map((issue, idx) => {
-              const isCurrent = issue.slug === activeIssue.slug
-              const href = localizePath(`/ai/${issue.slug}`, locale)
-              return (
-                <Link
-                  key={issue.slug}
-                  href={href}
-                  aria-current={isCurrent ? 'page' : undefined}
-                  className={clsxm(
-                    'inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs transition',
-                    isCurrent
-                      ? 'border-lime-500/50 bg-lime-500/10 font-semibold text-lime-700 dark:border-lime-400/40 dark:bg-lime-400/10 dark:text-lime-300'
-                      : 'border-zinc-200/80 bg-white/70 font-medium text-zinc-600 hover:border-zinc-300 dark:border-zinc-700/50 dark:bg-zinc-900/60 dark:text-zinc-400'
-                  )}
-                >
-                  {isCurrent && (
-                    <span
-                      aria-hidden="true"
-                      className="h-1.5 w-1.5 rounded-full bg-lime-500 dark:bg-lime-400"
-                    />
-                  )}
-                  <span>{issue.date}</span>
-                  {idx === 0 && (
-                    <span className="rounded bg-lime-500/15 px-1.5 py-0.5 text-lime-700 dark:text-lime-300">
-                      {t.latestBadge}
-                    </span>
-                  )}
-                </Link>
-              )
-            })}
-          </nav>
+          {/* Mobile / Tablet compact archive switcher + collapsible TOC */}
+          <AiDailyArchiveNav
+            items={archiveItems}
+            activeSlug={activeIssue.slug}
+            activeDate={activeIssue.date}
+            currentDate={currentDate}
+            locale={locale}
+            variant="mobile"
+          />
 
           <AiDailyTableOfContents
             headings={activeIssue.headings}
@@ -143,63 +126,16 @@ export async function AiDailyView({
           />
 
           <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[260px_minmax(0,1fr)]">
-            {/* Desktop Left Sticky Rail: Compact Issue Switcher + Scrollspy TOC */}
+            {/* Desktop Left Sticky Rail: Tiered Archive Switcher + Scrollspy TOC */}
             <aside className="hidden lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100vh-3rem)] lg:flex-col lg:gap-4">
-              <div className="shrink-0 rounded-2xl border border-zinc-100 bg-white/80 p-4 shadow-sm dark:border-zinc-700/40 dark:bg-zinc-900/60">
-                <div className="mb-2.5 flex items-center justify-between">
-                  <h2 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                    {t.archiveHeading}
-                  </h2>
-                  <span className="text-xs text-zinc-400 dark:text-zinc-500">
-                    {t.archiveTotal(issues.length)}
-                  </span>
-                </div>
-
-                <nav
-                  aria-label={t.desktopArchiveNavAria}
-                  className="max-h-36 space-y-1.5 overflow-y-auto pr-1"
-                >
-                  {issues.map((issue, idx) => {
-                    const isCurrent = issue.slug === activeIssue.slug
-                    const href = localizePath(`/ai/${issue.slug}`, locale)
-
-                    return (
-                      <Link
-                        key={issue.slug}
-                        href={href}
-                        aria-current={isCurrent ? 'page' : undefined}
-                        className={clsxm(
-                          'flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs transition',
-                          isCurrent
-                            ? 'border-lime-500/50 bg-lime-50/70 font-semibold text-lime-700 dark:border-lime-400/40 dark:bg-lime-950/25 dark:text-lime-300'
-                            : 'border-zinc-100 bg-zinc-50/60 font-medium text-zinc-700 hover:border-lime-500/30 dark:border-zinc-800 dark:bg-zinc-800/40 dark:text-zinc-300'
-                        )}
-                      >
-                        <span className="inline-flex items-center gap-1.5">
-                          {isCurrent && (
-                            <span
-                              aria-hidden="true"
-                              className="h-1.5 w-1.5 rounded-full bg-lime-600 dark:bg-lime-400"
-                            />
-                          )}
-                          <time dateTime={issue.date}>{issue.date}</time>
-                        </span>
-                        {idx === 0 ? (
-                          <span className="rounded bg-lime-500/15 px-1.5 py-0.5 text-xs font-semibold text-lime-700 dark:bg-lime-400/15 dark:text-lime-300">
-                            {t.latestBadge}
-                          </span>
-                        ) : (
-                          issue.tags[0] && (
-                            <span className="truncate text-zinc-400 dark:text-zinc-500">
-                              {issue.tags[0]}
-                            </span>
-                          )
-                        )}
-                      </Link>
-                    )
-                  })}
-                </nav>
-              </div>
+              <AiDailyArchiveNav
+                items={archiveItems}
+                activeSlug={activeIssue.slug}
+                activeDate={activeIssue.date}
+                currentDate={currentDate}
+                locale={locale}
+                variant="desktop"
+              />
 
               <AiDailyTableOfContents
                 headings={activeIssue.headings}

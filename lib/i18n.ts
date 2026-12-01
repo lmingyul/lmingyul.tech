@@ -1,5 +1,20 @@
 export type Locale = 'zh' | 'en'
 
+const EN_MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const
+
 export function isEnglishPathname(pathname?: string | null): boolean {
   return Boolean(pathname && (pathname === '/en' || pathname.startsWith('/en/')))
 }
@@ -318,6 +333,17 @@ const zhMessages = {
     latestBadge: '最新',
     archiveHeading: '📅 期数归档',
     archiveTotal: (count: number) => `共 ${count} 期`,
+    archiveCurrentMonthLabel: (year: string, month: number) =>
+      `${year} 年 ${String(month).padStart(2, '0')} 月 · 本月`,
+    archiveMonthLabel: (year: string, month: number) =>
+      `${year} 年 ${String(month).padStart(2, '0')} 月`,
+    archiveMonthShortLabel: (month: number) => `${month} 月`,
+    archiveYearLabel: (year: string) => `${year} 年`,
+    archiveGroupCount: (count: number) => `${count} 期`,
+    archiveMobileSummary: (date: string, total: number) =>
+      `📅 期数归档 · ${date}（共 ${total} 期）`,
+    archiveMobileToggleOpen: '切换 ▾',
+    archiveMobileToggleClose: '收起 ▴',
     readingTimeText: (mins: number) => `约 ${mins} 分钟阅读`,
     tldrHeading: '今日速览',
     issuePrevNextAria: '前后期日报切换',
@@ -627,6 +653,19 @@ const enMessages: typeof zhMessages = {
     latestBadge: 'Latest',
     archiveHeading: '📅 Archive',
     archiveTotal: (count: number) => `${count} issues`,
+    archiveCurrentMonthLabel: (year: string, month: number) =>
+      `${EN_MONTHS[month - 1] ?? String(month).padStart(2, '0')} ${year} · This Month`,
+    archiveMonthLabel: (year: string, month: number) =>
+      `${EN_MONTHS[month - 1] ?? String(month).padStart(2, '0')} ${year}`,
+    archiveMonthShortLabel: (month: number) =>
+      EN_MONTHS[month - 1] ?? String(month).padStart(2, '0'),
+    archiveYearLabel: (year: string) => year,
+    archiveGroupCount: (count: number) =>
+      `${count} ${count === 1 ? 'issue' : 'issues'}`,
+    archiveMobileSummary: (date: string, total: number) =>
+      `📅 Archive · ${date} (${total})`,
+    archiveMobileToggleOpen: 'Switch ▾',
+    archiveMobileToggleClose: 'Close ▴',
     readingTimeText: (mins: number) => `~${mins} min read`,
     tldrHeading: 'TL;DR Highlights',
     issuePrevNextAria: 'Adjacent digest issues',
