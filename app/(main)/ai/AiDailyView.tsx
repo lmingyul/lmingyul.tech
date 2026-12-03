@@ -108,15 +108,14 @@ export async function AiDailyView({
           </p>
         </section>
       ) : (
-        <div className="mt-8">
-          {/* Mobile / Tablet compact archive switcher + collapsible TOC */}
+        <div className="mt-6">
+          {/* Archive switcher: full-width two-row horizontal bar on desktop, compact collapsible bar on mobile */}
           <AiDailyArchiveNav
             items={archiveItems}
             activeSlug={activeIssue.slug}
             activeDate={activeIssue.date}
             currentDate={currentDate}
             locale={locale}
-            variant="mobile"
           />
 
           <AiDailyTableOfContents
@@ -126,17 +125,8 @@ export async function AiDailyView({
           />
 
           <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[260px_minmax(0,1fr)]">
-            {/* Desktop Left Sticky Rail: Tiered Archive Switcher + Scrollspy TOC */}
-            <aside className="hidden lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100vh-3rem)] lg:flex-col lg:gap-4">
-              <AiDailyArchiveNav
-                items={archiveItems}
-                activeSlug={activeIssue.slug}
-                activeDate={activeIssue.date}
-                currentDate={currentDate}
-                locale={locale}
-                variant="desktop"
-              />
-
+            {/* Desktop Left Sticky Rail: Scrollspy TOC */}
+            <aside className="hidden lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100vh-3rem)] lg:flex-col">
               <AiDailyTableOfContents
                 headings={activeIssue.headings}
                 variant="desktop"

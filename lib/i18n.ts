@@ -340,6 +340,7 @@ const zhMessages = {
     archiveMonthShortLabel: (month: number) => `${month} 月`,
     archiveYearLabel: (year: string) => `${year} 年`,
     archiveGroupCount: (count: number) => `${count} 期`,
+    archiveOtherLabel: '其他',
     archiveMobileSummary: (date: string, total: number) =>
       `📅 期数归档 · ${date}（共 ${total} 期）`,
     archiveMobileToggleOpen: '切换 ▾',
@@ -662,6 +663,7 @@ const enMessages: typeof zhMessages = {
     archiveYearLabel: (year: string) => year,
     archiveGroupCount: (count: number) =>
       `${count} ${count === 1 ? 'issue' : 'issues'}`,
+    archiveOtherLabel: 'Other',
     archiveMobileSummary: (date: string, total: number) =>
       `📅 Archive · ${date} (${total})`,
     archiveMobileToggleOpen: 'Switch ▾',

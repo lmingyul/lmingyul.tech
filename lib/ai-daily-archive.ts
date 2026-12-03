@@ -144,3 +144,72 @@ export function getInitialExpandedKeys(
 
   return { expandedYears, expandedMonths }
 }
+
+export type AiDailySelectedPeriod =
+  | { kind: 'current-month' }
+  | { kind: 'past-month'; yearMonth: string }
+  | { kind: 'past-year'; year: string; yearMonth: string }
+  | { kind: 'other' }
+
+const FULL_DATE_RE = /^\d{4}-(\d{2}-\d{2})$/
+
+/**
+ * Determine which horizontal archive period tab should be active by default
+ * for the currently viewed issue, falling back to the newest available group.
+ */
+export function getInitialSelectedPeriod(
+  tree: AiDailyArchiveTree,
+  activeSlug: string
+): AiDailySelectedPeriod {
+  if (tree.currentMonthItems.some((item) => item.slug === activeSlug)) {
+    return { kind: 'current-month' }
+  }
+
+  for (const group of tree.pastMonthsInCurrentYear) {
+    if (group.items.some((item) => item.slug === activeSlug)) {
+      return { kind: 'past-month', yearMonth: group.yearMonth }
+    }
+  }
+
+  for (const yearGroup of tree.pastYears) {
+    for (const monthGroup of yearGroup.months) {
+      if (monthGroup.items.some((item) => item.slug === activeSlug)) {
+        return {
+          kind: 'past-year',
+          year: yearGroup.year,
+          yearMonth: monthGroup.yearMonth,
+        }
+      }
+    }
+  }
+
+  if (tree.otherItems.some((item) => item.slug === activeSlug)) {
+    return { kind: 'other' }
+  }
+
+  if (tree.currentMonthItems.length > 0) {
+    return { kind: 'current-month' }
+  }
+  if (tree.pastMonthsInCurrentYear.length > 0) {
+    return {
+      kind: 'past-month',
+      yearMonth: tree.pastMonthsInCurrentYear[0].yearMonth,
+    }
+  }
+  if (tree.pastYears.length > 0 && tree.pastYears[0].months.length > 0) {
+    return {
+      kind: 'past-year',
+      year: tree.pastYears[0].year,
+      yearMonth: tree.pastYears[0].months[0].yearMonth,
+    }
+  }
+  return { kind: 'other' }
+}
+
+/**
+ * Format YYYY-MM-DD as MM-DD for compact horizontal pills; leave non-standard dates intact.
+ */
+export function formatCompactIssueDate(date: string): string {
+  const match = date.match(FULL_DATE_RE)
+  return match ? match[1] : date
+}
